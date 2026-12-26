@@ -14,4 +14,4 @@ Canlı web sitesinden bağımsızdır; arama motorlarına kapalıdır (`noindex`
 - Fotoğraflar ve logo: `public/img`, `public/marka` (tüm hakları marka sahibine aittir)
 - Açılış perdesi: `blender/perde.py` (Blender ile render edilir), `blender/uret.sh`
 
-`main` dalına yapılan her gönderim GitHub Pages'e otomatik yayınlanır.
+Yayınlamak için: `bash yayinla.sh` (derler ve `gh-pages` dalına gönderir).
