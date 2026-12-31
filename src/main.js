@@ -8,7 +8,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import Lenis from 'lenis';
 import { CurtainVideo } from './curtain.js';
-import { PRODUCTS, WORKS, CATALOG } from './data.js';
+import { WORKS, CATALOG } from './data.js';
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -119,10 +119,11 @@ const curtain = new CurtainVideo($('.perde canvas'));
 const poster = $('.perde-poster');
 let opened = false;
 
-const intro = gsap.timeline({ paused: true })
-  .from('.hero h1 .satir > span', { yPercent: 115, duration: 1.3, stagger: 0.12, ease: 'power4.out' }, 0)
-  .from('.hero-metin p, .hero-eylem', { autoAlpha: 0, y: 24, duration: 0.9, stagger: 0.1 }, 0.35)
-  .from('.ust, .gun', { autoAlpha: 0, duration: 0.8 }, 0.4);
+// Logo perde gibi ortadan iki yana açılır, slogan kelime kelime belirir.
+const intro = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } })
+  .fromTo('.imza-logo .logo-m', { autoAlpha: 0, y: 28, scale: 0.92 }, { autoAlpha: 1, y: 0, scale: 1, duration: 1.3 }, 0)
+  .fromTo('.imza-logo .logo-y', { autoAlpha: 0, clipPath: 'inset(0% 50% 0% 50%)' }, { autoAlpha: 1, clipPath: 'inset(0% 0% 0% 0%)', duration: 1.4, ease: 'power2.inOut' }, 0.35)
+  .fromTo('.hero-imza h1', { autoAlpha: 0, y: 22, filter: 'blur(10px)' }, { autoAlpha: 1, y: 0, filter: 'blur(0px)', duration: 1.3 }, 1.1);
 
 function finishOpening() {
   if (opened) return;
@@ -131,25 +132,38 @@ function finishOpening() {
   lenis?.start();
   intro.play();
   ScrollTrigger.refresh();
-  setTimeout(() => bootStudio(), 1500); // açılış bitince, kaydırmadan önce hazırla
+}
+
+function showOpenPoster() {
+  curtain.canvas.hidden = true;
+  poster.hidden = false;
+  $('source', poster).srcset = `${BASE}perde/dikey-acik.webp`;
+  $('img', poster).src = `${BASE}perde/yatay-acik.webp`;
+}
+
+// Beklemek istemeyen kaydırarak, dokunarak ya da tuşa basarak açılışı geçer.
+const skipEvents = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
+let skipped = false;
+function skip() {
+  skipEvents.forEach((n) => removeEventListener(n, skip));
+  if (opened) return;
+  skipped = true;
+  curtain.abort?.();
+  if (curtain.ready) {
+    curtain.seek(1);
+    poster.hidden = true;
+  } else showOpenPoster();
+  finishOpening();
 }
 
 async function openCurtain() {
   lenis?.stop();
-  lenis?.scrollTo(0, { immediate: true, force: true });
-  scrollTo(0, 0);
-  opened = false;
-  document.body.classList.add('is-opening');
-  intro.pause(0);
-  curtain.canvas.hidden = false;
-  poster.hidden = false;
-  gsap.set('.perde', { opacity: 1 });
-  gsap.set('.perde-imza, .gec', { autoAlpha: 1, y: 0 });
-  await new Promise((r) => setTimeout(r, 900));
+  skipEvents.forEach((n) => addEventListener(n, skip, { passive: true }));
+  await new Promise((r) => setTimeout(r, 500));
   const v = curtain.video;
   if (curtain.gl && v.readyState < 3) await Promise.race([new Promise((r) => v.addEventListener('canplay', r, { once: true })), new Promise((r) => setTimeout(r, 4000))]);
-  gsap.to('.perde-imza', { autoAlpha: 0, y: -30, duration: 0.6 });
-  gsap.fromTo('.hero-foto', { scale: 1.18 }, { scale: 1.04, duration: 4.2, ease: 'power2.out' });
+  if (skipped) return;
+  gsap.fromTo('.hero-foto', { scale: 1.12 }, { scale: 1, duration: 4.2, ease: 'power2.out' });
   const early = setTimeout(finishOpening, 2100);
   const hidePoster = () => (curtain.ready ? (poster.hidden = true) : requestAnimationFrame(hidePoster));
   v.addEventListener('playing', () => setTimeout(hidePoster, 60), { once: true });
@@ -157,142 +171,41 @@ async function openCurtain() {
     await curtain.play(1);
   } catch {
     // oynatılamazsa açık perde görseline yumuşak geçiş
-    curtain.canvas.hidden = true;
-    poster.hidden = false;
-    $('source', poster).srcset = `${BASE}perde/dikey-acik.webp`;
-    $('img', poster).src = `${BASE}perde/yatay-acik.webp`;
+    showOpenPoster();
     gsap.fromTo(poster, { opacity: 0 }, { opacity: 1, duration: 1 });
   }
   clearTimeout(early);
-  gsap.set('.gec', { autoAlpha: 0 });
   finishOpening();
 }
 
-$('.gec').addEventListener('click', () => {
-  curtain.abort?.();
-  curtain.seek(1);
-  poster.hidden = true;
-  gsap.set('.perde-imza, .gec', { autoAlpha: 0 });
-  finishOpening();
-});
-$('.tekrar').addEventListener('click', openCurtain);
-
 if (calm) {
-  poster.hidden = false;
-  $('source', poster).srcset = `${BASE}perde/dikey-acik.webp`;
-  $('img', poster).src = `${BASE}perde/yatay-acik.webp`;
-  gsap.set('.perde-imza, .gec, .tekrar', { display: 'none' });
+  showOpenPoster();
   intro.progress(1);
   finishOpening();
 } else {
   openCurtain();
 }
 
-/* ---------- ışık atölyesi ---------- */
-const studyo = $('.studyo');
-const slider = $('.studyo-ayar input');
-const tabs = $('.studyo-sekme');
-let studio;
-let progress = 0;
-let current = -1;
-let manual = null;
-let visible = false;
-
-const clock = (t) => {
-  const m = Math.round((7.5 + t * 12) * 60);
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-};
-const ease = gsap.parseEase('power2.inOut');
-
-PRODUCTS.forEach((p, i) => {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.role = 'tab';
-  b.textContent = p.name;
-  b.addEventListener('click', () => {
-    if (calm) {
-      progress = (i + 0.6) / 4;
-      update();
-      return;
-    }
-    const st = ScrollTrigger.getById('studyo');
-    lenis.scrollTo(st.start + (st.end - st.start) * ((i + 0.55) / 4), { duration: 1.2 });
-  });
-  tabs.append(b);
-});
-
-function update() {
-  const i = Math.min(3, Math.floor(progress * 4));
-  const local = progress * 4 - i;
-  const p = PRODUCTS[i];
-  if (i !== current) {
-    current = i;
-    manual = null;
-    $('.studyo-ad').textContent = p.name;
-    $('.studyo-aciklama').textContent = p.text;
-    $('.studyo-ayar span').textContent = p.control;
-    $$('button', tabs).forEach((b, k) => b.setAttribute('aria-selected', String(k === i)));
-    if (!calm) gsap.fromTo('.studyo-bilgi > *', { y: 34, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7, stagger: 0.07, overwrite: true });
-  }
-  const drop = ease(gsap.utils.clamp(0, 1, local / 0.32));
-  const auto = p.from + (p.to - p.from) * ease(gsap.utils.clamp(0, 1, (local - 0.34) / 0.6));
-  const k = manual ?? auto;
-  if (manual === null) slider.value = Math.round(k * 100);
-  $('.studyo-saat output').textContent = clock(progress);
-  studio?.setDay(progress);
-  studio?.setProduct(p.key, drop, k);
-}
-slider.addEventListener('input', () => {
-  manual = slider.value / 100;
-  update();
-});
-
-let booting;
-function bootStudio() {
-  booting ??= (async () => {
-    try {
-      const { createStudio } = await import('./studio.js');
-      const s = createStudio($('.studyo-tuval'));
-      await s.warmUp();
-      studio = s;
-      update();
-    } catch (e) {
-      console.warn('3D sahne açılamadı, sabit görsel gösteriliyor', e);
-      studyo.classList.add('no-3d');
-    }
-  })();
-}
-new IntersectionObserver(([e]) => {
-  visible = e.isIntersecting;
-  if (visible) bootStudio();
-}, { rootMargin: '35% 0px' }).observe(studyo);
-gsap.ticker.add(() => visible && studio?.render());
-
-if (calm) progress = 0.15;
-update();
-
-/* ---------- gün çizgisi ---------- */
+/* ---------- üst menü ---------- */
+// Açılış ekranı sade kalsın diye menü portfolyoya gelince görünür.
 const header = $('.ust');
-const dayNames = [[0, 'Sabah'], [0.3, 'Öğle'], [0.6, 'İkindi'], [0.85, 'Akşam']];
+const works = $('.isler');
+const lightSections = [works, $('.koleksiyon')];
+function paintHeader() {
+  header.classList.toggle('sakli', works.getBoundingClientRect().top > innerHeight * 0.4);
+  header.classList.toggle('koyu', lightSections.some((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top <= 50 && r.bottom > 50;
+  }));
+}
+addEventListener('scroll', paintHeader, { passive: true });
+addEventListener('resize', paintHeader);
 ScrollTrigger.create({
   start: 0,
   end: 'max',
-  onUpdate: (s) => {
-    header.classList.toggle('gizli', s.direction > 0 && s.scroll() > innerHeight);
-    // stüdyodan önce sabah, stüdyoda sahnenin saati, sonrasında akşam
-    const y = s.scroll();
-    const top = studyo.getBoundingClientRect().top + scrollY;
-    const b = top + studyo.offsetHeight - innerHeight;
-    const t = y <= top ? 0 : y >= b ? 1 : (y - top) / (b - top);
-    $('.gun-saat').textContent = clock(t);
-    $('.gun-ad').textContent = dayNames.findLast(([v]) => t >= v)[1];
-    $('.gun-cizgi i').style.transform = `scaleY(${s.progress})`;
-  },
+  onUpdate: (s) => header.classList.toggle('gizli', s.direction > 0 && s.scroll() > innerHeight),
 });
-// üst menü rengi: açık zeminli bölümlerde koyu yazı
-$$('.soz, .studyo, .koleksiyon, .atolye').forEach((el) =>
-  ScrollTrigger.create({ trigger: el, start: 'top 50px', end: 'bottom 50px', toggleClass: { targets: [header, $('.gun')], className: 'koyu' } }),
-);
+paintHeader();
 
 /* ---------- akşam perdesi ---------- */
 let dusk;
@@ -316,32 +229,10 @@ $('.kesif form').addEventListener('submit', (e) => {
 /* ---------- scroll hareketleri ---------- */
 if (!calm) {
   // düzen sırasıyla kurulur ki sabitlenen bölümler doğru hesaplansın
-  gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: '+=110%', pin: true, scrub: true } })
+  gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: '+=80%', pin: true, scrub: true } })
     .to('.perde, .perde-poster', { scaleX: 1.32, ease: 'none' }, 0)
-    .to('.hero-sahne', { scale: 1.16, ease: 'none' }, 0)
-    .fromTo('.hero-isik', { xPercent: -14, opacity: 0.25 }, { xPercent: 16, opacity: 0.85, ease: 'none' }, 0)
-    .to('.hero-golge', { opacity: 0.95, ease: 'none' }, 0)
-    .to('.hero-metin', { yPercent: -35, autoAlpha: 0, ease: 'power1.in' }, 0.25)
-    .to('.tekrar', { autoAlpha: 0, duration: 0.2 }, 0);
-
-  document.fonts.ready.then(() => {
-    const split = new SplitText('.soz-metin', { type: 'words', aria: 'none' });
-    gsap.fromTo(split.words, { opacity: 0.55 }, { opacity: 1, stagger: 0.1, ease: 'none', scrollTrigger: { trigger: '.soz', start: 'top 72%', end: 'bottom 72%', scrub: true } });
-    ScrollTrigger.refresh();
-  });
-
-  ScrollTrigger.create({
-    id: 'studyo',
-    trigger: studyo,
-    start: 'top top',
-    end: 'bottom bottom',
-    onUpdate: (s) => {
-    header.classList.toggle('gizli', s.direction > 0 && s.scroll() > innerHeight);
-      if (Math.abs(s.progress - progress) > 0.015) manual = null;
-      progress = Math.min(0.999, s.progress);
-      update();
-    },
-  });
+    .to('.hero-sahne', { scale: 1.14, ease: 'none' }, 0)
+    .to('.hero-imza', { yPercent: -12, ease: 'none' }, 0);
 
   const mm = gsap.matchMedia();
   mm.add('(min-width: 861px)', () => {
@@ -359,27 +250,16 @@ if (!calm) {
     });
   });
 
-  gsap.timeline({ scrollTrigger: { trigger: '.doku', start: 'top top', end: 'bottom bottom', scrub: true } })
-    .fromTo('.doku-pencere', { clipPath: 'inset(22% 36% 22% 36%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.55, ease: 'power1.inOut' }, 0)
-    .fromTo('.doku-pencere img', { scale: 1 }, { scale: 1.9, duration: 1, ease: 'power1.in' }, 0)
-    .fromTo('.doku-a', { xPercent: 0 }, { xPercent: -130, duration: 0.55, ease: 'power2.in' }, 0)
-    .fromTo('.doku-b', { xPercent: 0 }, { xPercent: 130, duration: 0.55, ease: 'power2.in' }, 0)
-    .fromTo('.doku-c', { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 0.2 }, 0.62);
-
-  $$('.adimlar li').forEach((li) => {
-    gsap.fromTo($('figure', li), { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'none', scrollTrigger: { trigger: li, start: 'top 90%', end: 'top 35%', scrub: true } });
-    gsap.fromTo($('img', li), { yPercent: -10, scale: 1.22 }, { yPercent: 8, scale: 1.22, ease: 'none', scrollTrigger: { trigger: li, start: 'top bottom', end: 'bottom top', scrub: true } });
-  });
-
   const state = { p: 1 };
   gsap.timeline({ scrollTrigger: { trigger: kesif, start: 'top top', end: 'bottom bottom', scrub: true } })
-    .to(state, { p: 0, duration: 0.6, ease: 'none', onUpdate: () => dusk?.seek(state.p) }, 0)
-    .fromTo('.kesif-foto', { scale: 1.15 }, { scale: 1, duration: 1, ease: 'none' }, 0)
-    .fromTo('.kesif-kutu', { autoAlpha: 0, y: 60 }, { autoAlpha: 1, y: 0, duration: 0.2 }, 0.64)
+    .to(state, { p: 0, duration: 0.6, ease: 'none', onUpdate: () => dusk?.seek(state.p) }, 0.14)
+    .fromTo('.kesif-foto', { scale: 1.1 }, { scale: 1, duration: 1, ease: 'none' }, 0)
+    .fromTo('.kesif-kutu', { autoAlpha: 0, y: 60 }, { autoAlpha: 1, y: 0, duration: 0.2 }, 0.76)
     .set({}, {}, 1);
 }
 
 addEventListener('load', () => {
   ScrollTrigger.sort();
   ScrollTrigger.refresh();
+  paintHeader();
 });

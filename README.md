@@ -12,6 +12,7 @@ Canlı web sitesinden bağımsızdır; arama motorlarına kapalıdır (`noindex`
 
 - Metin ve ürün listesi: `index.html`, `src/data.js`
 - Fotoğraflar ve logo: `public/img`, `public/marka` (tüm hakları marka sahibine aittir)
+- Pencere manzaraları: `public/img/gun-*.webp`, `aksam-*.webp` (yapay zekâ ile üretildi; temsilîdir)
 - Açılış perdesi: `blender/perde.py` (Blender ile render edilir), `blender/uret.sh`
 
 Yayınlamak için: `bash yayinla.sh` (derler ve `gh-pages` dalına gönderir).
