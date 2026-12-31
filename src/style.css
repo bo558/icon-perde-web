@@ -53,7 +53,8 @@ em { font-family: var(--serif); font-style: italic; font-size: 1.16em; letter-sp
 .hero-sahne { transform-origin: 50% 40%; }
 .hero-imza { position: absolute; left: 0; right: 0; top: 0; height: 68%; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 var(--pad); color: var(--lacivert); text-align: center; pointer-events: none; }
 /* logo ve slogan bulutların üzerinde okunsun */
-.hero-imza::before { content: ''; position: absolute; inset: 6% 18%; z-index: -1; background: radial-gradient(closest-side, rgb(255 255 255 / .55), transparent); }
+.hero-imza::before { content: ''; position: absolute; inset: 6% 18%; z-index: -1; background: radial-gradient(closest-side, rgb(255 255 255 / .55), transparent); transition: opacity 1.2s; }
+body.is-opening .hero-imza::before { opacity: 0; }
 .imza-logo { display: flex; flex-direction: column; align-items: center; gap: clamp(14px, 2.6vh, 28px); }
 .imza-logo .logo-m { height: clamp(84px, 18vh, 170px); }
 .imza-logo .logo-y { width: min(430px, 56vw); }
