@@ -46,7 +46,8 @@ WORKS.forEach((w, i) => {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = `is is-${(i % 3) + 1}`;
-  b.innerHTML = `<figure><img src="${BASE}img/${w.img}.webp" alt="${w.alt}" loading="lazy"></figure>
+  b.style.setProperty('--ar', w.w / w.h);
+  b.innerHTML = `<figure><img src="${BASE}img/${w.img}.webp" alt="${w.alt}" width="${w.w}" height="${w.h}" loading="lazy"></figure>
     <span class="is-ad">${w.title}</span><span class="is-tur">${w.system}</span>`;
   b.addEventListener('click', () => openDetail(w));
   rail.append(b);
@@ -241,7 +242,6 @@ if (!calm) {
     $$('.is').forEach((card) => {
       const fig = $('figure', card);
       gsap.fromTo(fig, { clipPath: 'inset(0% 50% 0% 50%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'power2.out', scrollTrigger: { trigger: card, containerAnimation: slide, start: 'left 98%', end: 'left 48%', scrub: true } });
-      gsap.fromTo($('img', card), { xPercent: -9 }, { xPercent: 9, ease: 'none', scrollTrigger: { trigger: card, containerAnimation: slide, start: 'left right', end: 'right left', scrub: true } });
     });
   });
   mm.add('(max-width: 860px)', () => {
